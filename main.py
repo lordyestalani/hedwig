@@ -29,3 +29,7 @@ async def create_message(body: MessageInput) -> Message:
     message = Message(id=str(uuid4()), sender=body.sender, text=body.text)
     messages.append(message)
     return message
+
+@app.get("/messages")
+async def list_messages() -> list[Message]:
+    return messages[-50:]
