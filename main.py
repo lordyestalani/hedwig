@@ -2,6 +2,9 @@ from uuid import uuid4
 
 from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict, Field
+from pathlib import Path
+
+from fastapi.responses import FileResponse
 
 app = FastAPI()
 
@@ -33,3 +36,7 @@ async def create_message(body: MessageInput) -> Message:
 @app.get("/messages")
 async def list_messages() -> list[Message]:
     return messages[-50:]
+
+@app.get("/")
+def home() -> FileResponse:
+    return FileResponse(Path(__file__).with_name("index.html"))
