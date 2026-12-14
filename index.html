@@ -7,5 +7,36 @@
 </head>
 <body>
   <h1>Hedwig</h1>
+  <p id="history-status" role="status">Loading messages…</p>
+<ul id="messages"></ul>
+
+<script>
+  async function loadMessages() {
+    const list = document.querySelector("#messages");
+    const status = document.querySelector("#history-status");
+
+    try {
+      const response = await fetch("/messages");
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      const messages = await response.json();
+
+      for (const message of messages) {
+        const item = document.createElement("li");
+        item.textContent = `${message.sender}: ${message.text}`;
+        list.append(item);
+      }
+
+      status.textContent = messages.length === 0 ? "No messages yet." : "";
+    } catch {
+      status.textContent = "Could not load messages.";
+    }
+  }
+
+  loadMessages();
+  
+</script>
 </body>
 </html>
