@@ -3,11 +3,12 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, ConfigDict, Field
 from pathlib import Path
-from contextlib import asynccontextmanager
-
-from aiokafka import AIOKafkaProducer
+from contextlib import asynccontextmanager, suppress
+from aiokafka import AIOKafkaProducer, AIOKafkaConsumer
 from aiokafka.errors import KafkaError
 from fastapi.responses import FileResponse
+
+import asyncio
 
 KAFKA_BOOTSTRAP_SERVERS = "localhost:9092"
 KAFKA_TOPIC = "hedwig-messages"
@@ -15,16 +16,31 @@ KAFKA_TOPIC = "hedwig-messages"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    producer = AIOKafkaProducer(
-        bootstrap_servers=KAFKA_BOOTSTRAP_SERVERS
-    )
-
-    try:
-        await producer.start()
+    async with (
+        AIOKafkaProducer(
+            bootstrap_servers=KAFKA_BOOTSTRAP_SERVERS
+        ) as producer,
+        AIOKafkaConsumer(
+            KAFKA_TOPIC,
+            bootstrap_servers=KAFKA_BOOTSTRAP_SERVERS,
+            group_id="hedwig-delivery",
+            auto_offset_reset="earliest",
+            enable_auto_commit=False
+        ) as consumer
+    ):
         app.state.producer = producer
-        yield
-    finally:
-        await producer.stop()
+
+        consumer_task = asyncio.create_task(
+            consume_messages(consumer)
+        )
+
+        try:
+            yield
+        finally:
+            consumer_task.cancel()
+
+            with suppress(asyncio.CancelledError):
+                await consumer_task
 
 
 app = FastAPI(lifespan=lifespan)
@@ -48,7 +64,7 @@ class Message(MessageInput):
 messages: list[Message] = []
 
 
-@app.post("/messages", status_code=201)
+@app.post("/messages", status_code=202)
 async def create_message(body: MessageInput, request: Request) -> Message:
     message = Message(
         id=str(uuid4()),
@@ -66,9 +82,6 @@ async def create_message(body: MessageInput, request: Request) -> Message:
             status_code=503,
             detail="Could not publish message to Kafka"
         ) from error
-
-    messages.append(message)
-    await broadcast_message(message)
 
     return message
 
@@ -101,3 +114,14 @@ async def websocket_endpoint(websocket: WebSocket):
         pass
     finally:
         connections.discard(websocket)
+        
+async def consume_messages(consumer: AIOKafkaConsumer):
+    async for record in consumer:
+        message = Message.model_validate_json(record.value)
+
+        messages.append(message)
+        await broadcast_message(message)
+
+        await consumer.commit()
+
+        print(f"Consumed message {message.id} at offset {record.offset}")
