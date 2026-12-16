@@ -1,14 +1,17 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Hedwig</title>
 </head>
+
 <body>
   <h1>Hedwig</h1>
+  <p id="connection-status" role="status">Connecting...</p>
   <p id="history-status" role="status">Loading messages…</p>
-<ul id="messages"></ul>
+  <ul id="messages"></ul>
   <form id="message-form">
     <label>
       Nickname
@@ -23,70 +26,110 @@
     <button type="submit" disabled>Send</button>
   </form>
   <p id="send-status" role="status"></p>
-<script>
-  async function loadMessages() {
-    const list = document.querySelector("#messages");
-    const status = document.querySelector("#history-status");
+  <script>
+    const messageIds = new Set();
 
-    try {
-      const response = await fetch("/messages");
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+    function appendMessage(message) {
+      if (messageIds.has(message.id)) {
+        return;
       }
 
-      const messages = await response.json();
-      list.replaceChildren();
+      const list = document.querySelector("#messages");
+      const item = document.createElement("li");
 
-      for (const message of messages) {
-        const item = document.createElement("li");
-        item.textContent = `${message.sender}: ${message.text}`;
-        list.append(item);
-      }
+      item.textContent = `${message.sender}: ${message.text}`;
 
-      status.textContent = messages.length === 0 ? "No messages yet." : "";
-    } catch {
-      status.textContent = "Could not load messages.";
+      list.append(item);
+      messageIds.add(message.id);
     }
-  }
+    async function loadMessages() {
+      const status = document.querySelector("#history-status");
 
-  const form = document.querySelector("#message-form");
-  const sendButton = form.querySelector("button");
-  const sendStatus = document.querySelector("#send-status");
+      try {
+        const response = await fetch("/messages");
 
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
 
-    const fields = new FormData(form);
-    sendButton.disabled = true;
-    sendStatus.textContent = "";
+        const messages = await response.json();
 
-    try {
-      const response = await fetch("/messages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sender: fields.get("sender"),
-          text: fields.get("text"),
-        }),
+        for (const message of messages) {
+          appendMessage(message);
+        }
+
+        status.textContent = messages.length === 0 ? "No messages yet." : "";
+      } catch {
+        status.textContent = "Could not load messages.";
+      }
+    }
+
+    const form = document.querySelector("#message-form");
+    const sendButton = form.querySelector("button");
+    const sendStatus = document.querySelector("#send-status");
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const fields = new FormData(form);
+      sendButton.disabled = true;
+      sendStatus.textContent = "";
+
+      try {
+        const response = await fetch("/messages", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sender: fields.get("sender"),
+            text: fields.get("text"),
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        form.elements.namedItem("text").value = "";
+
+      } catch {
+        sendStatus.textContent = "Could not send message.";
+      } finally {
+        sendButton.disabled = socket.readyState !== WebSocket.OPEN;
+      }
+    });
+
+    const connectionStatus = document.querySelector("#connection-status");
+
+    const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+    const socket = new WebSocket(`${protocol}//${location.host}/ws`);
+
+    let historyReady = Promise.resolve();
+
+    socket.onopen = () => {
+      connectionStatus.textContent = "Connected";
+
+      historyReady = loadMessages();
+
+      historyReady.finally(() => {
+        sendButton.disabled = socket.readyState !== WebSocket.OPEN;
       });
+    };
 
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
+    socket.onmessage = async (event) => {
+      await historyReady;
 
-      form.elements.namedItem("text").value = "";
-      await loadMessages();
-    } catch {
-      sendStatus.textContent = "Could not send message.";
-    } finally {
-      sendButton.disabled = false;
-    }
-  });
+      const message = JSON.parse(event.data);
+      appendMessage(message);
 
-loadMessages().finally(() => {
-  sendButton.disabled = false;
-});
-  
-</script>
+      document.querySelector("#history-status").textContent = "";
+    };
+
+    socket.onclose = () => {
+      connectionStatus.textContent = "Disconnected";
+      sendButton.disabled = true;
+    };
+
+  </script>
 </body>
+
 </html>
