@@ -7,12 +7,15 @@ from contextlib import asynccontextmanager, suppress
 from aiokafka import AIOKafkaProducer, AIOKafkaConsumer
 from aiokafka.errors import KafkaError
 from fastapi.responses import FileResponse
+from redis.asyncio import Redis
 
 import asyncio
 
 KAFKA_BOOTSTRAP_SERVERS = "localhost:9092"
 KAFKA_TOPIC = "hedwig-messages"
-
+REDIS_URL = "redis://localhost:6379"
+REDIS_HISTORY_KEY = "hedwig:messages"
+HISTORY_LIMIT = 50
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -26,12 +29,19 @@ async def lifespan(app: FastAPI):
             group_id="hedwig-delivery",
             auto_offset_reset="earliest",
             enable_auto_commit=False
-        ) as consumer
+        ) as consumer,
+        Redis.from_url(
+            REDIS_URL,
+            decode_responses=True
+        ) as redis
     ):
+        await redis.ping()
+
         app.state.producer = producer
+        app.state.redis = redis
 
         consumer_task = asyncio.create_task(
-            consume_messages(consumer)
+            consume_messages(consumer, redis)
         )
 
         try:
@@ -41,7 +51,6 @@ async def lifespan(app: FastAPI):
 
             with suppress(asyncio.CancelledError):
                 await consumer_task
-
 
 app = FastAPI(lifespan=lifespan)
 
@@ -59,9 +68,6 @@ class MessageInput(BaseModel):
 
 class Message(MessageInput):
     id: str
-
-
-messages: list[Message] = []
 
 
 @app.post("/messages", status_code=202)
@@ -86,9 +92,15 @@ async def create_message(body: MessageInput, request: Request) -> Message:
     return message
 
 @app.get("/messages")
-async def list_messages() -> list[Message]:
-    return messages[-50:]
+async def list_messages(request: Request) -> list[Message]:
+    records = await request.app.state.redis.lrange(
+        REDIS_HISTORY_KEY, 0, -1
+    )
 
+    return [
+        Message.model_validate_json(record)
+        for record in records
+    ]
 @app.get("/")
 def home() -> FileResponse:
     return FileResponse(Path(__file__).with_name("index.html"))
@@ -115,13 +127,21 @@ async def websocket_endpoint(websocket: WebSocket):
     finally:
         connections.discard(websocket)
         
-async def consume_messages(consumer: AIOKafkaConsumer):
+async def consume_messages(
+    consumer: AIOKafkaConsumer,
+    redis: Redis
+):
     async for record in consumer:
         message = Message.model_validate_json(record.value)
+        payload = message.model_dump_json()
 
-        messages.append(message)
+        async with redis.pipeline(transaction=True) as pipe:
+            pipe.lrem(REDIS_HISTORY_KEY, 0, payload)
+            pipe.rpush(REDIS_HISTORY_KEY, payload)
+            pipe.ltrim(REDIS_HISTORY_KEY, -HISTORY_LIMIT, -1)
+            await pipe.execute()
+
         await broadcast_message(message)
-
         await consumer.commit()
 
         print(f"Consumed message {message.id} at offset {record.offset}")
