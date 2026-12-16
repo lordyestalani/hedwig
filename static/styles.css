@@ -220,7 +220,28 @@ button:disabled {
 
 .producer-owl.flying,
 .consumer-owl.flying {
-  animation: flap-wings 520ms steps(4) infinite;
+  position: relative;
+  z-index: 1;
+  animation:
+    flap-wings 520ms steps(4) infinite,
+    travel-owl 1560ms ease-in-out both;
+}
+
+@keyframes travel-owl {
+  0% {
+    transform: translate(var(--start-x), var(--start-y));
+  }
+
+  50% {
+    transform: translate(
+      calc((var(--start-x) + var(--end-x)) / 2),
+      calc((var(--start-y) + var(--end-y)) / 2 - 24px)
+    );
+  }
+
+  100% {
+    transform: translate(var(--end-x), var(--end-y));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

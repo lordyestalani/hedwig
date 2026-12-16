@@ -81,10 +81,22 @@
     const messageIds = new Set();
     const flightTimers = new Map();
 
-    function flyOwl(selector) {
+    function flyOwl(selector, fromSelector, toSelector) {
       const owl = document.querySelector(selector);
+      const from = document.querySelector(fromSelector);
+      const to = document.querySelector(toSelector);
 
       clearTimeout(flightTimers.get(owl));
+      owl.classList.remove("flying");
+
+      const origin = owl.getBoundingClientRect();
+      const start = from.getBoundingClientRect();
+      const end = to.getBoundingClientRect();
+
+      owl.style.setProperty("--start-x", `${start.left - origin.left}px`);
+      owl.style.setProperty("--start-y", `${start.top - origin.top - 24}px`);
+      owl.style.setProperty("--end-x", `${end.left - origin.left}px`);
+      owl.style.setProperty("--end-y", `${end.top - origin.top - 24}px`);
 
       owl.classList.add("flying");
 
@@ -94,7 +106,7 @@
       }, 1560);
 
       flightTimers.set(owl, timer);
-    }
+    }   
     function retrieveLetters() {
       const storage = document.querySelector(".letter-storage");
 
@@ -174,7 +186,7 @@
         if (!response.ok) {
           throw new Error(`HTTP ${response.status}`);
         }
-        flyOwl(".producer-owl");
+        flyOwl(".producer-owl", ".envelope", ".post-office");
         form.elements.namedItem("text").value = "";
 
       } catch {
@@ -206,7 +218,7 @@
 
       const message = JSON.parse(event.data);
 
-      flyOwl(".consumer-owl");
+      flyOwl(".consumer-owl", ".post-office", ".window");
 
       appendMessage(message);
 
