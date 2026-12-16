@@ -3,3 +3,14 @@ services:
     image: apache/kafka:4.1.2
     ports:
       - "127.0.0.1:9092:9092"
+
+  redis:
+    image: redis:8.10.3-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+
+volumes:
+  redis-data:
