@@ -207,3 +207,25 @@ button:disabled {
   align-items: center;
   gap: 12px;
 }
+
+@keyframes flap-wings {
+  from {
+    background-position: 0 0;
+  }
+
+  to {
+    background-position: -256px 0;
+  }
+}
+
+.producer-owl,
+.consumer-owl {
+  animation: flap-wings 520ms steps(4) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .producer-owl,
+  .consumer-owl {
+    animation: none;
+  }
+}
