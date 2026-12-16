@@ -42,12 +42,39 @@
       <h2>Message journey</h2>
 
       <ol class="journey-stages">
-        <li>REST API</li>
-        <li>Kafka</li>
-        <li>WebSocket delivery</li>
+        <li>
+          <span class="sprite envelope"></span>
+          <span>REST API</span>
+        </li>
+
+        <li>
+          <span class="sprite producer-owl"></span>
+          <span>Producer</span>
+        </li>
+
+        <li>
+          <span class="sprite post-office"></span>
+          <span>Kafka</span>
+        </li>
+
+        <li>
+          <span class="sprite consumer-owl"></span>
+          <span>Consumer</span>
+        </li>
+
+        <li>
+          <span class="sprite window"></span>
+          <span>WebSocket</span>
+        </li>
       </ol>
 
       <h3>Recent letters</h3>
+
+      <div class="letter-storage">
+        <span class="sprite satchel"></span>
+        <span class="sprite letter-stack"></span>
+        <span>Stored in Redis</span>
+      </div>
       <p>Stored in Redis</p>
     </aside>
   </main>

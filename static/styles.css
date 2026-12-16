@@ -145,3 +145,65 @@ button:disabled {
 #connection-status[data-state="disconnected"]::before {
   background: #b74b4b;
 }
+.journey-stages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
+  padding: 16px 0;
+}
+
+.journey-stages li {
+  display: flex;
+  flex: 1 1 76px;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  text-align: center;
+}
+
+.sprite {
+  display: block;
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+.envelope {
+  background-image: url("/static/sprites/envelope.png");
+}
+
+.producer-owl {
+  background-image: url("/static/sprites/courier-owl.png");
+}
+
+.post-office {
+  background-image: url("/static/sprites/post-office.png");
+}
+
+.consumer-owl {
+  background-image: url("/static/sprites/snowy-owl.png");
+}
+
+.window {
+  background-image: url("/static/sprites/window.png");
+}
+
+.satchel {
+  background-image: url("/static/sprites/satchel-closed.png");
+}
+
+.letter-stack {
+  background-image: url("/static/sprites/letter-stack.png");
+}
+
+.letter-storage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
