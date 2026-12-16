@@ -62,10 +62,19 @@
       const list = document.querySelector("#messages");
       const item = document.createElement("li");
 
-      item.textContent = `${message.sender}: ${message.text}`;
+      const sender = document.createElement("strong");
+      sender.className = "message-sender";
+      sender.textContent = message.sender;
 
+      const text = document.createElement("p");
+      text.className = "message-text";
+      text.textContent = message.text;
+
+      item.append(sender, text);
       list.append(item);
+
       messageIds.add(message.id);
+      list.scrollTop = list.scrollHeight;
     }
     async function loadMessages() {
       const status = document.querySelector("#history-status");
@@ -132,7 +141,7 @@
 
     socket.onopen = () => {
       connectionStatus.textContent = "Connected";
-
+      connectionStatus.dataset.state = "connected";
       historyReady = loadMessages();
 
       historyReady.finally(() => {
@@ -151,6 +160,7 @@
 
     socket.onclose = () => {
       connectionStatus.textContent = "Disconnected";
+      connectionStatus.dataset.state = "disconnected";
       sendButton.disabled = true;
     };
 
