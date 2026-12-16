@@ -79,7 +79,22 @@
   </main>
   <script>
     const messageIds = new Set();
+    const flightTimers = new Map();
 
+    function flyOwl(selector) {
+      const owl = document.querySelector(selector);
+
+      clearTimeout(flightTimers.get(owl));
+
+      owl.classList.add("flying");
+
+      const timer = setTimeout(() => {
+        owl.classList.remove("flying");
+        flightTimers.delete(owl);
+      }, 1560);
+
+      flightTimers.set(owl, timer);
+    }
     function appendMessage(message) {
       if (messageIds.has(message.id)) {
         return;
@@ -148,7 +163,7 @@
         if (!response.ok) {
           throw new Error(`HTTP ${response.status}`);
         }
-
+        flyOwl(".producer-owl");
         form.elements.namedItem("text").value = "";
 
       } catch {
@@ -179,6 +194,9 @@
       await historyReady;
 
       const message = JSON.parse(event.data);
+
+      flyOwl(".consumer-owl");
+
       appendMessage(message);
 
       document.querySelector("#history-status").textContent = "";

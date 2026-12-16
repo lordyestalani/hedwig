@@ -218,14 +218,14 @@ button:disabled {
   }
 }
 
-.producer-owl,
-.consumer-owl {
+.producer-owl.flying,
+.consumer-owl.flying {
   animation: flap-wings 520ms steps(4) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .producer-owl,
-  .consumer-owl {
+  .producer-owl.flying,
+  .consumer-owl.flying {
     animation: none;
   }
 }
