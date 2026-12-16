@@ -95,6 +95,15 @@
 
       flightTimers.set(owl, timer);
     }
+    function retrieveLetters() {
+      const storage = document.querySelector(".letter-storage");
+
+      storage.classList.add("retrieving");
+
+      setTimeout(() => {
+        storage.classList.remove("retrieving");
+      }, 1560);
+    }
     function appendMessage(message) {
       if (messageIds.has(message.id)) {
         return;
@@ -128,7 +137,9 @@
         }
 
         const messages = await response.json();
-
+        if (messages.length > 0) {
+          retrieveLetters();
+        }
         for (const message of messages) {
           appendMessage(message);
         }

@@ -229,3 +229,29 @@ button:disabled {
     animation: none;
   }
 }
+
+.letter-storage.retrieving .satchel {
+  background-image: url("/static/sprites/satchel-open.png");
+}
+
+.letter-storage.retrieving .letter-stack {
+  animation: retrieve-letters 600ms ease-out;
+}
+
+@keyframes retrieve-letters {
+  from {
+    transform: translateX(-50px) scale(0.5);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateX(0) scale(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .letter-storage.retrieving .letter-stack {
+    animation: none;
+  }
+}
