@@ -9,7 +9,20 @@
   <h1>Hedwig</h1>
   <p id="history-status" role="status">Loading messages…</p>
 <ul id="messages"></ul>
+  <form id="message-form">
+    <label>
+      Nickname
+      <input name="sender" required maxlength="40">
+    </label>
 
+    <label>
+      Message
+      <input name="text" required maxlength="500">
+    </label>
+
+    <button type="submit" disabled>Send</button>
+  </form>
+  <p id="send-status" role="status"></p>
 <script>
   async function loadMessages() {
     const list = document.querySelector("#messages");
@@ -22,6 +35,7 @@
       }
 
       const messages = await response.json();
+      list.replaceChildren();
 
       for (const message of messages) {
         const item = document.createElement("li");
@@ -35,7 +49,43 @@
     }
   }
 
-  loadMessages();
+  const form = document.querySelector("#message-form");
+  const sendButton = form.querySelector("button");
+  const sendStatus = document.querySelector("#send-status");
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const fields = new FormData(form);
+    sendButton.disabled = true;
+    sendStatus.textContent = "";
+
+    try {
+      const response = await fetch("/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sender: fields.get("sender"),
+          text: fields.get("text"),
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      form.elements.namedItem("text").value = "";
+      await loadMessages();
+    } catch {
+      sendStatus.textContent = "Could not send message.";
+    } finally {
+      sendButton.disabled = false;
+    }
+  });
+
+loadMessages().finally(() => {
+  sendButton.disabled = false;
+});
   
 </script>
 </body>
