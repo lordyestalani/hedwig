@@ -211,17 +211,20 @@
       messageIds.add(message.id);
       list.scrollTop = list.scrollHeight;
     }
-    async function loadMessages() {
+    async function loadMessages(signal) {
       const status = document.querySelector("#history-status");
 
       try {
-        const response = await fetch("/messages");
+        const response = await fetch("/messages", { signal });
 
         if (!response.ok) {
           throw new Error(`HTTP ${response.status}`);
         }
 
         const messages = await response.json();
+        if (signal.aborted) {
+          return;
+        }
         if (messages.length > 0) {
           retrieveLetters();
         }
@@ -231,19 +234,32 @@
 
         status.textContent = messages.length === 0 ? "No messages yet." : "";
       } catch {
-        status.textContent = "Could not load messages.";
+        if (!signal.aborted) {
+          status.textContent = "Could not load messages.";
+        }
       }
     }
 
     const form = document.querySelector("#message-form");
     const sendButton = form.querySelector("button");
     const sendStatus = document.querySelector("#send-status");
+    let socket = null;
+    let ready = false;
+    let sending = false;
+
+    function updateSendButton() {
+      sendButton.disabled = !ready || sending || socket?.readyState !== WebSocket.OPEN;
+    }
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (!ready || sending || socket?.readyState !== WebSocket.OPEN) {
+        return;
+      }
 
       const fields = new FormData(form);
-      sendButton.disabled = true;
+      sending = true;
+      updateSendButton();
       sendStatus.textContent = "";
 
       try {
@@ -264,47 +280,71 @@
       } catch {
         sendStatus.textContent = "Could not send message.";
       } finally {
-        sendButton.disabled = socket.readyState !== WebSocket.OPEN;
+        sending = false;
+        updateSendButton();
       }
     });
 
     const connectionStatus = document.querySelector("#connection-status");
 
     const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-    const socket = new WebSocket(`${protocol}//${location.host}/ws`);
+    let reconnectDelay = 1000;
 
-    let historyReady = Promise.resolve();
+    function connectWebSocket() {
+      const connection = new WebSocket(`${protocol}//${location.host}/ws`);
+      socket = connection;
+      const historyController = new AbortController();
+      let historyReady = Promise.resolve();
 
-    socket.onopen = () => {
-      connectionStatus.textContent = "Connected";
-      connectionStatus.dataset.state = "connected";
-      historyReady = loadMessages();
+      connection.onopen = () => {
+        connectionStatus.textContent = "Connected";
+        connectionStatus.dataset.state = "connected";
+        reconnectDelay = 1000;
 
-      historyReady.finally(() => {
-        sendButton.disabled = socket.readyState !== WebSocket.OPEN;
-      });
-    };
+        // Retrieve recent messages on every connection to fill delivery gaps.
+        historyReady = loadMessages(historyController.signal);
+        historyReady.finally(() => {
+          if (socket === connection && connection.readyState === WebSocket.OPEN) {
+            ready = true;
+            updateSendButton();
+          }
+        });
+      };
 
-    socket.onmessage = async (event) => {
-      await historyReady;
+      connection.onmessage = async (event) => {
+        await historyReady;
+        if (socket !== connection || historyController.signal.aborted) {
+          return;
+        }
 
-      const message = JSON.parse(event.data);
+        const message = JSON.parse(event.data);
 
-      // A delivered message has already passed Kafka and Redis. Replay the
-      // completed journey once, after rendering the chat message immediately.
-      if (!messageIds.has(message.id)) {
-        appendMessage(message);
-        queueJourney();
-      }
+        // Replay completed journeys only for messages not already displayed.
+        if (!messageIds.has(message.id)) {
+          appendMessage(message);
+          queueJourney();
+        }
+        document.querySelector("#history-status").textContent = "";
+      };
 
-      document.querySelector("#history-status").textContent = "";
-    };
+      connection.onclose = () => {
+        historyController.abort();
+        if (socket !== connection) {
+          return;
+        }
 
-    socket.onclose = () => {
-      connectionStatus.textContent = "Disconnected";
-      connectionStatus.dataset.state = "disconnected";
-      sendButton.disabled = true;
-    };
+        ready = false;
+        updateSendButton();
+        connectionStatus.textContent = "Disconnected — reconnecting...";
+        connectionStatus.dataset.state = "disconnected";
+
+        // Back off after each failed attempt, up to ten seconds.
+        setTimeout(connectWebSocket, reconnectDelay);
+        reconnectDelay = Math.min(reconnectDelay * 2, 10000);
+      };
+    }
+
+    connectWebSocket();
 
   </script>
 </body>
