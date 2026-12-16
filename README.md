@@ -1,5 +1,7 @@
 # Hedwig
 
+![Python][tech-python] ![FastAPI][tech-fastapi] ![Apache Kafka][tech-apache-kafka] ![Redis][tech-redis] ![WebSockets][tech-websockets] ![Docker Compose][tech-docker-compose] ![Pydantic][tech-pydantic] ![Uvicorn][tech-uvicorn] ![HTML][tech-html] ![CSS][tech-css] ![JavaScript][tech-javascript] ![Aseprite][tech-aseprite]
+
 A small, event-driven messaging web app inspired by the idea of messenger owls delivering letters.
 
 Hedwig is a hands-on learning project about what happens between sending a message and receiving it in another browser. It uses REST APIs, Kafka, Redis, and WebSockets to explore asynchronous messaging, real-time delivery, and message history in one simple chat room.
@@ -28,13 +30,14 @@ flowchart LR
 | Technology | Responsibility | Owl-post analogy |
 | --- | --- | --- |
 | HTML, CSS, vanilla JavaScript | Chat interface, connection state and animations | Writing and reading letters |
-| FastAPI / REST | Accept and validate messages; retrieve history | Preparing a letter |
+| FastAPI, Pydantic, Uvicorn | Serve the REST API, validate incoming messages, and return recent history | Preparing a letter |
 | Kafka producer (aiokafka) | Publish the message to a topic | Brown owl carrying the letter to the post office |
 | Apache Kafka | Retain published events for consumers to read | Post office |
 | Kafka consumer (aiokafka) | Read events and coordinate storage and delivery | Snowy owl collecting the letter |
 | Redis (redis-py) | Keep the latest 50 messages available for history requests | Satchel of recent letters |
 | WebSockets | Push messages to connected browsers | Delivering letters to open windows |
 | Docker Compose | Run Kafka and Redis locally | Reproducible local infrastructure |
+| Aseprite | Edit source sprites for the owl delivery animations | Drawing the owls and letters |
 
 ### A message's journey
 
@@ -191,3 +194,16 @@ Rather than reuse owl images or sprite sheets found online, I used AI-generated 
 AI assistance was also used for parts of the frontend, animations, later implementation and documentation. The project began as step-by-step hands-on backend learning and experimentation.
 
 The name is inspired by the fictional messenger owl; this is an independent educational project, not affiliated with the franchise.
+
+[tech-apache-kafka]: https://img.shields.io/badge/Apache%20Kafka-231F20?style=flat-square&logo=apachekafka&logoColor=white
+[tech-aseprite]: https://img.shields.io/badge/Aseprite-655A7C?style=flat-square
+[tech-css]: https://img.shields.io/badge/CSS-663399?style=flat-square
+[tech-docker-compose]: https://img.shields.io/badge/Docker%20Compose-2496ED?style=flat-square&logo=docker&logoColor=white
+[tech-fastapi]: https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white
+[tech-html]: https://img.shields.io/badge/HTML-E34F26?style=flat-square&logo=html5&logoColor=white
+[tech-javascript]: https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black
+[tech-pydantic]: https://img.shields.io/badge/Pydantic-E92063?style=flat-square&logo=pydantic&logoColor=white
+[tech-python]: https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white
+[tech-redis]: https://img.shields.io/badge/Redis-DC382D?style=flat-square&logo=redis&logoColor=white
+[tech-uvicorn]: https://img.shields.io/badge/Uvicorn-499848?style=flat-square
+[tech-websockets]: https://img.shields.io/badge/WebSockets-4353A3?style=flat-square
