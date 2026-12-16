@@ -151,7 +151,8 @@ button:disabled {
   justify-content: space-between;
   gap: 12px;
   list-style: none;
-  padding: 16px 0;
+  padding: 44px 0 12px;
+  margin: 0;
 }
 
 .journey-stages li {
@@ -162,6 +163,37 @@ button:disabled {
   gap: 8px;
   font-size: 14px;
   text-align: center;
+}
+
+.journey-note,
+#journey-status {
+  font-size: 13px;
+  color: #705c43;
+}
+
+#journey-status {
+  min-height: 2.5em;
+  margin: 12px 0 20px;
+}
+
+.journey-stages li > span:last-child {
+  padding: 4px 6px;
+  border-radius: 5px;
+}
+
+.journey-stages .journey-active > span:last-child {
+  background: #f4e6cb;
+  color: #794313;
+}
+
+.journey-active .post-office,
+.journey-active .window {
+  filter: drop-shadow(0 0 7px #e6b579);
+  animation: arrival-pulse 400ms ease-in-out;
+}
+
+@keyframes arrival-pulse {
+  50% { transform: scale(1.12); }
 }
 
 .sprite {
@@ -251,12 +283,17 @@ button:disabled {
   }
 }
 
-.letter-storage.retrieving .satchel {
+.letter-storage.retrieving .satchel,
+.letter-storage.storing .satchel {
   background-image: url("/static/sprites/satchel-open.png");
 }
 
-.letter-storage.retrieving .letter-stack {
+.letter-storage.retrieving:not(.storing) .letter-stack {
   animation: retrieve-letters 600ms ease-out;
+}
+
+.letter-storage.storing .letter-stack {
+  animation: retrieve-letters 600ms ease-in reverse;
 }
 
 @keyframes retrieve-letters {
@@ -272,7 +309,10 @@ button:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .letter-storage.retrieving .letter-stack {
+  .letter-storage.retrieving:not(.storing) .letter-stack,
+  .letter-storage.storing .letter-stack,
+  .journey-active .post-office,
+  .journey-active .window {
     animation: none;
   }
 }

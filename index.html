@@ -40,6 +40,7 @@
 
     <aside class="panel">
       <h2>Message journey</h2>
+      <p class="journey-note">Replay of delivered messages, not live network timing.</p>
 
       <ol class="journey-stages">
         <li>
@@ -67,6 +68,7 @@
           <span>WebSocket</span>
         </li>
       </ol>
+      <p id="journey-status">Waiting for a new message.</p>
 
       <h3>Recent letters</h3>
 
@@ -79,15 +81,38 @@
   </main>
   <script>
     const messageIds = new Set();
-    const flightTimers = new Map();
+    const FLIGHT_DURATION = 1560;
+    const MAX_PENDING_JOURNEYS = 6;
+    let journeyQueue = Promise.resolve();
+    let pendingJourneys = 0;
+    let skippedJourneys = 0;
 
-    function flyOwl(selector, fromSelector, toSelector) {
+    const journeyStatus = document.querySelector("#journey-status");
+    const storage = document.querySelector(".letter-storage");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    function wait(duration) {
+      return new Promise((resolve) => setTimeout(resolve, duration));
+    }
+
+    function highlightStage(selector, description) {
+      document.querySelectorAll(".journey-stages li").forEach((stage) => {
+        stage.classList.remove("journey-active");
+      });
+      if (selector) {
+        document.querySelector(selector).closest("li").classList.add("journey-active");
+      }
+      journeyStatus.textContent = description;
+    }
+
+    async function flyOwl(selector, fromSelector, toSelector) {
+      if (reducedMotion.matches) {
+        return;
+      }
+
       const owl = document.querySelector(selector);
       const from = document.querySelector(fromSelector);
       const to = document.querySelector(toSelector);
-
-      clearTimeout(flightTimers.get(owl));
-      owl.classList.remove("flying");
 
       const origin = owl.getBoundingClientRect();
       const start = from.getBoundingClientRect();
@@ -100,21 +125,69 @@
 
       owl.classList.add("flying");
 
-      const timer = setTimeout(() => {
-        owl.classList.remove("flying");
-        flightTimers.delete(owl);
-      }, 1560);
+      // Wait for the CSS travel animation, not a network operation.
+      await new Promise((resolve) => {
+        let fallback;
+        function finish(event) {
+          if (event && event.animationName !== "travel-owl") {
+            return;
+          }
+          clearTimeout(fallback);
+          owl.removeEventListener("animationend", finish);
+          resolve();
+        }
+        owl.addEventListener("animationend", finish);
+        fallback = setTimeout(finish, FLIGHT_DURATION + 100);
+      });
+      owl.classList.remove("flying");
+    }
 
-      flightTimers.set(owl, timer);
-    }   
+    async function replayJourney() {
+      highlightStage(".envelope", "Replay: REST API → Kafka producer");
+      await flyOwl(".producer-owl", ".envelope", ".post-office");
+
+      highlightStage(".post-office", "Replay: Kafka consumed → saved in Redis");
+      storage.classList.add("storing");
+      try {
+        if (!reducedMotion.matches) {
+          await wait(600);
+        }
+      } finally {
+        storage.classList.remove("storing");
+      }
+
+      highlightStage(".consumer-owl", "Replay: consumer → WebSocket");
+      await flyOwl(".consumer-owl", ".post-office", ".window");
+
+      highlightStage(".window", "Replay: delivered to connected browsers");
+      if (!reducedMotion.matches) {
+        await wait(400);
+      }
+    }
+
+    function queueJourney() {
+      // Fast chat must never build an unlimited animation backlog.
+      if (pendingJourneys >= MAX_PENDING_JOURNEYS) {
+        skippedJourneys++;
+        return;
+      }
+      pendingJourneys++;
+      journeyQueue = journeyQueue.then(replayJourney).catch(console.error).finally(() => {
+        pendingJourneys--;
+        if (pendingJourneys === 0) {
+          const skipped = skippedJourneys ? ` (${skippedJourneys} replays skipped)` : "";
+          highlightStage(null, `Journey complete${skipped}.`);
+          skippedJourneys = 0;
+        }
+      });
+    }
+
     function retrieveLetters() {
-      const storage = document.querySelector(".letter-storage");
-
       storage.classList.add("retrieving");
 
       setTimeout(() => {
         storage.classList.remove("retrieving");
-      }, 1560);
+      }, FLIGHT_DURATION);
     }
     function appendMessage(message) {
       if (messageIds.has(message.id)) {
@@ -186,7 +259,6 @@
         if (!response.ok) {
           throw new Error(`HTTP ${response.status}`);
         }
-        flyOwl(".producer-owl", ".envelope", ".post-office");
         form.elements.namedItem("text").value = "";
 
       } catch {
@@ -218,9 +290,12 @@
 
       const message = JSON.parse(event.data);
 
-      flyOwl(".consumer-owl", ".post-office", ".window");
-
-      appendMessage(message);
+      // A delivered message has already passed Kafka and Redis. Replay the
+      // completed journey once, after rendering the chat message immediately.
+      if (!messageIds.has(message.id)) {
+        appendMessage(message);
+        queueJourney();
+      }
 
       document.querySelector("#history-status").textContent = "";
     };
