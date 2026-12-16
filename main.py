@@ -8,6 +8,7 @@ from aiokafka import AIOKafkaProducer, AIOKafkaConsumer
 from aiokafka.errors import KafkaError
 from fastapi.responses import FileResponse
 from redis.asyncio import Redis
+from fastapi.staticfiles import StaticFiles
 
 import asyncio
 
@@ -54,6 +55,11 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
+app.mount(
+    "/static",
+    StaticFiles(directory=Path(__file__).with_name("static")),
+    name="static"
+)
 
 @app.get("/health")
 def health() -> dict[str, str]:

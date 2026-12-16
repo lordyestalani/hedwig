@@ -4,28 +4,53 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/static/styles.css">
   <title>Hedwig</title>
 </head>
 
 <body>
-  <h1>Hedwig</h1>
-  <p id="connection-status" role="status">Connecting...</p>
-  <p id="history-status" role="status">Loading messages…</p>
-  <ul id="messages"></ul>
-  <form id="message-form">
-    <label>
-      Nickname
-      <input name="sender" required maxlength="40">
-    </label>
+  <header class="app-header">
+    <h1>Hedwig</h1>
+    <p id="connection-status" role="status">Connecting...</p>
+  </header>
 
-    <label>
-      Message
-      <input name="text" required maxlength="500">
-    </label>
+  <main class="layout">
+    <section class="panel">
+      <h2>Chat room</h2>
 
-    <button type="submit" disabled>Send</button>
-  </form>
-  <p id="send-status" role="status"></p>
+      <p id="history-status" role="status">Loading messages.</p>
+      <ul id="messages"></ul>
+
+      <form id="message-form">
+        <label>
+          Nickname
+          <input name="sender" required maxlength="40">
+        </label>
+
+        <label>
+          Message
+          <input name="text" required maxlength="500">
+        </label>
+
+        <button type="submit" disabled>Send</button>
+      </form>
+
+      <p id="send-status" role="status"></p>
+    </section>
+
+    <aside class="panel">
+      <h2>Message journey</h2>
+
+      <ol class="journey-stages">
+        <li>REST API</li>
+        <li>Kafka</li>
+        <li>WebSocket delivery</li>
+      </ol>
+
+      <h3>Recent letters</h3>
+      <p>Stored in Redis</p>
+    </aside>
+  </main>
   <script>
     const messageIds = new Set();
 
