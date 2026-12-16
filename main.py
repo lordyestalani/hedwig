@@ -1,12 +1,33 @@
 from uuid import uuid4
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, ConfigDict, Field
 from pathlib import Path
+from contextlib import asynccontextmanager
 
+from aiokafka import AIOKafkaProducer
+from aiokafka.errors import KafkaError
 from fastapi.responses import FileResponse
 
-app = FastAPI()
+KAFKA_BOOTSTRAP_SERVERS = "localhost:9092"
+KAFKA_TOPIC = "hedwig-messages"
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    producer = AIOKafkaProducer(
+        bootstrap_servers=KAFKA_BOOTSTRAP_SERVERS
+    )
+
+    try:
+        await producer.start()
+        app.state.producer = producer
+        yield
+    finally:
+        await producer.stop()
+
+
+app = FastAPI(lifespan=lifespan)
 
 
 @app.get("/health")
@@ -28,12 +49,23 @@ messages: list[Message] = []
 
 
 @app.post("/messages", status_code=201)
-async def create_message(body: MessageInput) -> Message:
+async def create_message(body: MessageInput, request: Request) -> Message:
     message = Message(
         id=str(uuid4()),
         sender=body.sender,
         text=body.text
     )
+
+    try:
+        await request.app.state.producer.send_and_wait(
+            KAFKA_TOPIC,
+            message.model_dump_json().encode("utf-8")
+        )
+    except KafkaError as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Could not publish message to Kafka"
+        ) from error
 
     messages.append(message)
     await broadcast_message(message)
